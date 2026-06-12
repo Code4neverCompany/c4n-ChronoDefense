@@ -1,0 +1,23 @@
+# OS / editor cruft
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Python (legacy code is here, no Python in the deployed web build)
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Build artifacts from old cx_Freeze
+build/
+*.exe
+
+# Worktrees
+.worktrees/
+
+# Audio working files
+*.wav.tmp

@@ -1,0 +1,1468 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#070718">
+<title>c4n · ChronoDefense</title>
+<style>
+  :root {
+    --bg-0: #050510;
+    --bg-1: #0a0a1c;
+    --bg-2: #11112a;
+    --panel: rgba(8, 8, 22, 0.85);
+    --neon-cyan: #00e5ff;
+    --neon-magenta: #ff3bd0;
+    --neon-yellow: #ffe14a;
+    --neon-green: #00ff9d;
+    --neon-red: #ff3b6b;
+    --text: #e6fff5;
+    --text-dim: #7a8a9a;
+    --era-1: #00e5ff;
+    --era-2: #ff3bd0;
+    --era-3: #ff8a3b;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; height: 100%; width: 100%; overflow: hidden;
+    background: radial-gradient(ellipse at center, var(--bg-1) 0%, var(--bg-0) 100%);
+    color: var(--text);
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #app {
+    position: fixed; inset: 0;
+    display: grid;
+    grid-template-columns: 1fr 240px;
+    grid-template-rows: auto 1fr;
+    gap: 0;
+  }
+  header {
+    grid-column: 1 / -1;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 16px; gap: 14px; flex-wrap: wrap;
+    background: var(--panel);
+    border-bottom: 1px solid rgba(0, 229, 255, 0.18);
+  }
+  h1 {
+    margin: 0; font-size: 16px; font-weight: 700; letter-spacing: 0.2em;
+    text-transform: uppercase;
+    background: linear-gradient(90deg, var(--neon-cyan) 0%, var(--neon-magenta) 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .hud { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  .stat { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .stat .icon { width: 18px; height: 18px; object-fit: contain; flex-shrink: 0; }
+  .stat .stack { display: flex; flex-direction: column; align-items: flex-start; line-height: 1; }
+  .stat .label { font-size: 8px; letter-spacing: 0.18em; color: var(--text-dim); text-transform: uppercase; margin-bottom: 1px; }
+  .stat .value { font-size: 17px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+  .stat .value.gold { color: var(--neon-yellow); }
+  .stat .value.lives { color: var(--neon-red); }
+  .stat .value.era-1 { color: var(--era-1); }
+  .stat .value.era-2 { color: var(--era-2); }
+  .stat .value.era-3 { color: var(--era-3); }
+  #muteBtn {
+    background: transparent; border: 1px solid rgba(0, 229, 255, 0.3);
+    color: var(--text-dim); width: 32px; height: 32px;
+    border-radius: 4px; cursor: pointer; font: inherit; font-size: 14px;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 120ms;
+  }
+  #muteBtn:hover, #muteBtn:focus-visible { color: var(--neon-cyan); border-color: var(--neon-cyan); outline: none; }
+  #muteBtn.muted { color: var(--neon-red); border-color: rgba(255, 59, 107, 0.4); }
+
+  #stage { position: relative; min-height: 0; min-width: 0; }
+  #board {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at center, var(--bg-2) 0%, var(--bg-1) 100%);
+    overflow: hidden;
+  }
+  canvas { display: block; }
+
+  aside {
+    background: var(--panel);
+    border-left: 1px solid rgba(0, 229, 255, 0.18);
+    padding: 12px;
+    display: flex; flex-direction: column; gap: 10px;
+    overflow-y: auto;
+  }
+  .panel-title {
+    font-size: 10px; letter-spacing: 0.2em; color: var(--text-dim);
+    text-transform: uppercase; margin: 0 0 4px;
+  }
+  .btn {
+    padding: 10px 12px; border: 1px solid rgba(0, 229, 255, 0.35);
+    background: linear-gradient(180deg, rgba(0, 229, 255, 0.14) 0%, rgba(0, 229, 255, 0.04) 100%);
+    color: var(--text); font: inherit; font-weight: 700; letter-spacing: 0.14em;
+    text-transform: uppercase; border-radius: 6px; cursor: pointer;
+    transition: transform 100ms ease, box-shadow 100ms ease, background 100ms ease, border-color 100ms ease;
+    text-align: left;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .btn:hover, .btn:focus-visible { transform: translateY(-1px); box-shadow: 0 0 16px rgba(0, 229, 255, 0.3); outline: none; border-color: rgba(0, 229, 255, 0.6); }
+  .btn:active { transform: translateY(0); }
+  .btn[disabled] { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
+  .btn .cost { color: var(--neon-yellow); font-size: 12px; font-weight: 700; }
+  .btn.era { border-color: rgba(255, 59, 208, 0.4); background: linear-gradient(180deg, rgba(255, 59, 208, 0.12) 0%, rgba(255, 59, 208, 0.03) 100%); }
+  .btn.era:hover, .btn.era:focus-visible { box-shadow: 0 0 16px rgba(255, 59, 208, 0.35); border-color: rgba(255, 59, 208, 0.65); }
+
+  .info {
+    font-size: 10px; line-height: 1.5; color: var(--text-dim);
+    padding: 8px 10px; border: 1px dashed rgba(122, 138, 154, 0.3); border-radius: 6px;
+  }
+  .legend { display: flex; flex-direction: column; gap: 5px; font-size: 10px; color: var(--text-dim); }
+  .legend-row { display: flex; align-items: center; gap: 6px; }
+  .legend-row img { width: 16px; height: 16px; object-fit: contain; }
+
+  .overlay {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 12px; padding: 24px;
+    background: rgba(5, 5, 16, 0.82); backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    text-align: center;
+    opacity: 0; pointer-events: none; transition: opacity 200ms ease;
+    z-index: 10;
+  }
+  .overlay.show { opacity: 1; pointer-events: auto; }
+  .overlay h2 {
+    margin: 0; font-size: 30px; letter-spacing: 0.14em; text-transform: uppercase;
+    background: linear-gradient(90deg, var(--neon-cyan) 0%, var(--neon-magenta) 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    text-shadow: 0 0 30px rgba(0, 229, 255, 0.3);
+  }
+  .overlay.warn h2 { background: linear-gradient(90deg, var(--neon-red) 0%, var(--neon-yellow) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .overlay.win h2 { background: linear-gradient(90deg, var(--neon-yellow) 0%, var(--neon-green) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .overlay p { margin: 0; color: var(--text); max-width: 460px; line-height: 1.55; font-size: 12px; }
+  .overlay .stat-grid { display: grid; grid-template-columns: repeat(2, minmax(120px, 1fr)); gap: 8px 28px; margin-top: 4px; }
+  .overlay .stat-grid .k { color: var(--text-dim); font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; text-align: right; }
+  .overlay .stat-grid .v { color: var(--text); font-size: 20px; font-weight: 700; text-align: left; font-variant-numeric: tabular-nums; }
+  .overlay .key-hints { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 6px; }
+  .overlay .key-hints .key { padding: 3px 8px; border-radius: 4px; border: 1px solid rgba(0, 229, 255, 0.3); background: rgba(0, 229, 255, 0.05); color: var(--text); font-size: 10px; letter-spacing: 0.08em; }
+
+  #toast {
+    position: absolute; left: 50%; top: 20px; transform: translateX(-50%);
+    padding: 8px 14px; border-radius: 6px; background: rgba(0,0,0,0.78);
+    border: 1px solid rgba(0, 229, 255, 0.4); color: var(--text);
+    font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase;
+    opacity: 0; pointer-events: none; transition: opacity 200ms ease; z-index: 20;
+  }
+  #toast.show { opacity: 1; }
+  #toast.bad { border-color: rgba(255, 59, 107, 0.55); color: var(--neon-red); }
+  #toast.good { border-color: rgba(0, 255, 157, 0.55); color: var(--neon-green); }
+
+  /* Wave banner — slides in from top */
+  #waveBanner {
+    position: absolute; left: 50%; top: 18%;
+    transform: translateX(-50%) translateY(-200%);
+    padding: 14px 28px; border-radius: 8px;
+    background: linear-gradient(90deg, rgba(0, 229, 255, 0.18) 0%, rgba(255, 59, 208, 0.18) 100%);
+    border: 1px solid rgba(0, 229, 255, 0.5);
+    color: var(--text); font-size: 18px; font-weight: 700;
+    letter-spacing: 0.18em; text-transform: uppercase;
+    text-align: center; z-index: 18;
+    box-shadow: 0 0 30px rgba(0, 229, 255, 0.4);
+    transition: transform 400ms cubic-bezier(0.2, 0.8, 0.2, 1.05), opacity 400ms;
+    opacity: 0; pointer-events: none;
+  }
+  #waveBanner.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+  #waveBanner .sub { display: block; font-size: 11px; font-weight: 400; color: var(--text-dim); margin-top: 4px; letter-spacing: 0.1em; }
+
+  /* Era flash — full-screen tint */
+  #eraFlash {
+    position: absolute; inset: 0; pointer-events: none; z-index: 15;
+    background: radial-gradient(ellipse at center, var(--flash-color, #00e5ff) 0%, transparent 70%);
+    opacity: 0; transition: opacity 600ms ease-out;
+  }
+  #eraFlash.show { opacity: 0.5; transition: opacity 60ms ease-out; }
+
+  #dev {
+    position: fixed; top: 4px; right: 4px; color: #0f0;
+    font: 11px monospace; display: none; z-index: 100;
+    background: rgba(0,0,0,0.6); padding: 3px 6px; border-radius: 4px;
+  }
+
+  @media (max-width: 760px) {
+    #app { grid-template-columns: 1fr; grid-template-rows: auto 1fr 200px; }
+    aside { border-left: none; border-top: 1px solid rgba(0, 229, 255, 0.18); }
+    header { padding: 8px 12px; }
+    h1 { font-size: 13px; }
+    .stat .value { font-size: 15px; }
+    .stat .label { font-size: 8px; }
+    .stat .icon { width: 16px; height: 16px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>c4n · ChronoDefense</h1>
+    <div class="hud">
+      <div class="stat"><img class="icon" src="./assets/ui/icon-gold.webp" alt=""><div class="stack"><span class="label">Gold</span><span class="value gold" id="hudGold">100</span></div></div>
+      <div class="stat"><img class="icon" src="./assets/ui/icon-life.webp" alt=""><div class="stack"><span class="label">Lives</span><span class="value lives" id="hudLives">20</span></div></div>
+      <div class="stat"><div class="stack"><span class="label">Era</span><span class="value era-1" id="hudEra">1</span></div></div>
+      <div class="stat"><div class="stack"><span class="label">Wave</span><span class="value" id="hudWave">0/4</span></div></div>
+      <div class="stat"><div class="stack"><span class="label">Score</span><span class="value" id="hudScore">0</span></div></div>
+      <button id="muteBtn" title="Mute / unmute (M)">&#9834;</button>
+    </div>
+  </header>
+  <div id="stage">
+    <div id="board">
+      <canvas id="c" width="800" height="600"></canvas>
+      <div id="toast"></div>
+      <div id="waveBanner"><span id="waveBannerText">Wave 1</span><span class="sub" id="waveBannerSub">5 enemies incoming</span></div>
+      <div id="eraFlash"></div>
+      <div class="overlay" id="overlay">
+        <h2 id="ovTitle">ChronoDefense</h2>
+        <p id="ovBody">Build towers on grass tiles. Stop the enemies before they reach the base. Press S to start a wave, E to advance the era.</p>
+        <div class="stat-grid" id="ovStats" style="display:none">
+          <div class="k">Score</div><div class="v" id="ovStatScore">0</div>
+          <div class="k">Kills</div><div class="v" id="ovStatKills">0</div>
+          <div class="k">Towers</div><div class="v" id="ovStatTowers">0</div>
+          <div class="k">Era Reached</div><div class="v" id="ovStatEra">1</div>
+        </div>
+        <div class="key-hints">
+          <span class="key">CLICK / TAP = build</span>
+          <span class="key">S = start wave</span>
+          <span class="key">E = advance era</span>
+          <span class="key">B = build mode</span>
+          <span class="key">M = mute</span>
+        </div>
+        <button class="btn" id="ovBtn">Deploy Defenses</button>
+      </div>
+    </div>
+  </div>
+  <aside>
+    <div>
+      <p class="panel-title">Build</p>
+      <button class="btn" id="btnBuild">
+        <span>Build Tower</span><span class="cost" id="btnBuildCost">50g</span>
+      </button>
+    </div>
+    <div>
+      <p class="panel-title">Flow</p>
+      <button class="btn" id="btnStart">
+        <span>Start Wave</span><span class="cost">S</span>
+      </button>
+      <button class="btn era" id="btnEra" style="margin-top:6px">
+        <span>Advance Era</span><span class="cost">E</span>
+      </button>
+    </div>
+    <div>
+      <p class="panel-title">Status</p>
+      <div class="info" id="statusBox">Idle. Press <b>S</b> or click Start Wave to begin. Click any grass tile to build a tower (50g).</div>
+    </div>
+    <div>
+      <p class="panel-title">Legend</p>
+      <div class="legend">
+        <div class="legend-row"><img src="./assets/tiles/spawn.webp" alt=""><span>Spawn</span></div>
+        <div class="legend-row"><img src="./assets/tiles/path.webp" alt=""><span>Path</span></div>
+        <div class="legend-row"><img src="./assets/tiles/grass.webp" alt=""><span>Grass · build here</span></div>
+        <div class="legend-row"><img src="./assets/tiles/base.webp" alt=""><span>Base</span></div>
+        <div class="legend-row"><img src="./assets/sprites/tower.webp" alt=""><span>Your tower</span></div>
+        <div class="legend-row"><img src="./assets/sprites/enemy-e1.webp" alt=""><span>Enemy</span></div>
+      </div>
+    </div>
+  </aside>
+</div>
+<div id="dev"></div>
+
+<script>
+"use strict";
+
+// =====================================================================
+// STRINGS — single source of truth (language swap ready)
+// =====================================================================
+const STR = {
+  title: "ChronoDefense",
+  intro: "Build towers on grass tiles. Stop the enemies before they reach the base. Press S to start a wave, E to advance the era. The base is the red tile. The green tile is the spawn. Click grass tiles to build. Click anywhere to enable sound.",
+  start: "Deploy Defenses",
+  build: "Build Tower",
+  notEnoughGold: "Not enough gold (need 50).",
+  invalidTile: "Can only build on grass.",
+  waveStart: (n) => `Wave ${n}`,
+  waveStartSub: (n) => `${n} enemies incoming`,
+  waveClear: (n) => `Wave ${n} cleared`,
+  waveClearSub: () => `Press S for next wave`,
+  eraUp: (n) => `Era ${n} engaged`,
+  eraUpSub: (era) => `Enemies ×${Math.pow(2, era-1)} HP · ×${(1 + 0.2 * (era-1)).toFixed(1)} speed`,
+  allWaves: "Defense held. All waves cleared.",
+  lost: "Base breached. Defense failed.",
+  playAgain: "Play again",
+};
+
+// =====================================================================
+// MAP — ported from the original Python layout
+// 0 = Path, 1 = Grass (buildable), 3 = Base, 4 = Spawn
+// =====================================================================
+const MAP_LAYOUT = [
+  [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+  [4,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+  [1,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+  [1,1,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1],
+  [1,1,1,1,1,1,1,1,0,1,1,1,1,1,1,1,1,1,1,1],
+  [1,1,1,1,1,1,1,1,0,1,1,1,1,1,1,1,1,1,1,1],
+  [1,1,1,1,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1],
+  [1,1,1,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+  [1,1,1,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+  [1,1,1,1,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1],
+  [1,1,1,1,1,1,1,1,1,1,1,0,1,1,1,1,1,1,1,1],
+  [1,1,1,1,1,1,1,1,1,1,1,0,1,1,1,1,1,1,1,1],
+  [1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,1,1,1,1],
+  [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,1,1,1,1],
+  [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,3,1],
+  [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+  [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+  [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+  [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+  [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+];
+const ROWS = MAP_LAYOUT.length;
+const COLS = MAP_LAYOUT[0].length;
+
+// =====================================================================
+// TUNING
+// =====================================================================
+const TOWER = {
+  cost: 50,
+  range: 4.2,
+  cooldown: 0.55,
+  projectileSpeed: 9,
+  damage: 3,
+  barrelLen: 0.32,        // fraction of tile width
+};
+const ENEMY = {
+  baseHP: 10,
+  baseSpeed: 2.6,
+  reward: 10,
+  spriteSize: 0.85,      // fraction of tile width
+  bobAmp: 0.06,          // px bob amplitude (fraction of tile width)
+};
+const ERA = {
+  max: 3,
+  hpPower: (era) => 2 ** (era - 1),
+  speedMul: (era) => 1.0 + (era - 1) * 0.2,
+  colors: { 1: "#00e5ff", 2: "#ff3bd0", 3: "#ff8a3b" },
+};
+const WAVES = [
+  { count: 6, interval: 1.6 },
+  { count: 10, interval: 1.2 },
+  { count: 14, interval: 0.9 },
+  { count: 18, interval: 0.65 },
+];
+const TILE_W = 56;
+const TILE_H = 28;
+const START_GOLD = 100;
+const START_LIVES = 20;
+
+// =====================================================================
+// Deterministic RNG (mulberry32)
+// =====================================================================
+function mulberry32(seed) {
+  let t = seed >>> 0;
+  return function () {
+    t = (t + 0x6D2B79F5) >>> 0;
+    let r = t;
+    r = Math.imul(r ^ (r >>> 15), r | 1);
+    r ^= r + Math.imul(r ^ (r >>> 7), r | 61);
+    return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// =====================================================================
+// Iso math
+// =====================================================================
+function cartToIso(col, row, ox, oy) {
+  return [
+    (col - row) * (TILE_W / 2) + ox,
+    (col + row) * (TILE_H / 2) + oy,
+  ];
+}
+function isoToCart(x, y, ox, oy) {
+  const ax = x - ox;
+  const ay = y - oy;
+  const rise = ay / (TILE_H / 2);
+  const run  = ax / (TILE_W / 2);
+  const col = (rise + run) / 2;
+  const row = (rise - run) / 2;
+  return [Math.round(col), Math.round(row)];
+}
+
+function findPath() {
+  let start = null, end = null;
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      if (MAP_LAYOUT[r][c] === 4) start = [c, r];
+      if (MAP_LAYOUT[r][c] === 3) end = [c, r];
+    }
+  }
+  if (!start || !end) return [];
+  const key = (c, r) => c + "," + r;
+  const visited = new Set([key(start[0], start[1])]);
+  const prev = new Map();
+  const queue = [start];
+  while (queue.length) {
+    const [c, r] = queue.shift();
+    if (c === end[0] && r === end[1]) {
+      const path = [[c, r]];
+      let cur = key(c, r);
+      while (prev.has(cur)) {
+        const p = prev.get(cur);
+        path.push(p);
+        cur = key(p[0], p[1]);
+      }
+      return path.reverse();
+    }
+    for (const [dc, dr] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      const nc = c + dc, nr = r + dr;
+      if (nc < 0 || nc >= COLS || nr < 0 || nr >= ROWS) continue;
+      const k = key(nc, nr);
+      if (visited.has(k)) continue;
+      const t = MAP_LAYOUT[nr][nc];
+      if (t !== 0 && t !== 3) continue;
+      visited.add(k);
+      prev.set(k, [c, r]);
+      queue.push([nc, nr]);
+    }
+  }
+  return [];
+}
+
+// =====================================================================
+// Game state
+// =====================================================================
+const state = {
+  rng: mulberry32(0xC0DE00),
+  gold: START_GOLD,
+  lives: START_LIVES,
+  era: 1,
+  waveIndex: 0,
+  towers: [],
+  enemies: [],
+  projectiles: [],
+  particles: [],
+  spawnQueue: 0,
+  spawnTimer: 0,
+  spawning: false,
+  waveCleaned: true,
+  gameOver: false,
+  won: false,
+  totalKills: 0,
+  totalTowers: 0,
+  score: 0,
+  hover: null,
+  toast: { text: "", kind: "", until: 0 },
+  buildMode: false,
+  path: [],
+  waypoints: [],
+  cellCenters: [],
+  origin: { x: 0, y: 0 },
+  time: 0,
+  shake: 0,
+  // Animations
+  flashUntil: 0,
+  flashColor: "#00e5ff",
+  // Gold tween
+  goldDisplay: START_GOLD,
+  livesDisplay: START_LIVES,
+  scoreDisplay: 0,
+  // Audio enable (browser policy)
+  audioReady: false,
+  muted: false,
+};
+
+// =====================================================================
+// DOM
+// =====================================================================
+const canvas = document.getElementById("c");
+const ctx = canvas.getContext("2d");
+const overlay = document.getElementById("overlay");
+const ovTitle = document.getElementById("ovTitle");
+const ovBody = document.getElementById("ovBody");
+const ovBtn = document.getElementById("ovBtn");
+const ovStats = document.getElementById("ovStats");
+const ovStatScore = document.getElementById("ovStatScore");
+const ovStatKills = document.getElementById("ovStatKills");
+const ovStatTowers = document.getElementById("ovStatTowers");
+const ovStatEra = document.getElementById("ovStatEra");
+const hudGold = document.getElementById("hudGold");
+const hudLives = document.getElementById("hudLives");
+const hudEra = document.getElementById("hudEra");
+const hudWave = document.getElementById("hudWave");
+const hudScore = document.getElementById("hudScore");
+const btnStart = document.getElementById("btnStart");
+const btnEra2 = document.getElementById("btnEra");
+const btnBuild = document.getElementById("btnBuild");
+const btnBuildCost = document.getElementById("btnBuildCost");
+const statusBox = document.getElementById("statusBox");
+const toastEl = document.getElementById("toast");
+const board = document.getElementById("board");
+const dev = document.getElementById("dev");
+const waveBanner = document.getElementById("waveBanner");
+const waveBannerText = document.getElementById("waveBannerText");
+const waveBannerSub = document.getElementById("waveBannerSub");
+const eraFlash = document.getElementById("eraFlash");
+const muteBtn = document.getElementById("muteBtn");
+const DEV = new URLSearchParams(location.search).has("dev");
+if (DEV) dev.style.display = "block";
+
+// =====================================================================
+// Asset loader
+// =====================================================================
+const ASSETS = {
+  tiles: { grass: null, path: null, spawn: null, base: null },
+  sprites: { tower: null, "enemy-e1": null, "enemy-e2": null, "enemy-e3": null, projectile: null },
+};
+
+function loadImage(src) {
+  return new Promise((res, rej) => {
+    const im = new Image();
+    im.onload = () => res(im);
+    im.onerror = () => rej(new Error("load failed: " + src));
+    im.src = src;
+  });
+}
+
+async function loadAllAssets() {
+  const promises = [
+    loadImage("./assets/tiles/grass.webp").then(im => ASSETS.tiles.grass = im).catch(()=>{}),
+    loadImage("./assets/tiles/path.webp").then(im => ASSETS.tiles.path = im).catch(()=>{}),
+    loadImage("./assets/tiles/spawn.webp").then(im => ASSETS.tiles.spawn = im).catch(()=>{}),
+    loadImage("./assets/tiles/base.webp").then(im => ASSETS.tiles.base = im).catch(()=>{}),
+    loadImage("./assets/sprites/tower.webp").then(im => ASSETS.sprites.tower = im).catch(()=>{}),
+    loadImage("./assets/sprites/enemy-e1.webp").then(im => ASSETS.sprites["enemy-e1"] = im).catch(()=>{}),
+    loadImage("./assets/sprites/enemy-e2.webp").then(im => ASSETS.sprites["enemy-e2"] = im).catch(()=>{}),
+    loadImage("./assets/sprites/enemy-e3.webp").then(im => ASSETS.sprites["enemy-e3"] = im).catch(()=>{}),
+    loadImage("./assets/sprites/projectile.webp").then(im => ASSETS.sprites.projectile = im).catch(()=>{}),
+  ];
+  await Promise.all(promises);
+}
+
+// =====================================================================
+// Audio — HTMLAudioElement pools for SFX, single element for music
+// =====================================================================
+const SFX = {};
+const SFX_POOL = {
+  shoot: 6, hit: 4, explosion: 4, build: 3,
+  "wave-start": 2, "wave-clear": 2, "era-advance": 2,
+  "lose-life": 2, "game-over": 1, win: 1,
+};
+const sfxPools = {};
+let music = null;
+
+function buildSfxPools() {
+  for (const [name, size] of Object.entries(SFX_POOL)) {
+    sfxPools[name] = Array.from({ length: size }, () => {
+      const a = new Audio("./assets/audio/" + name + ".mp3");
+      a.preload = "auto";
+      a.volume = sfxVolume(name);
+      return a;
+    });
+  }
+  music = new Audio("./assets/audio/music.m4a");
+  music.loop = true;
+  music.volume = 0;
+}
+
+function sfxVolume(name) {
+  // tweak per-sfx to balance mix
+  const v = {
+    shoot: 0.22, hit: 0.32, explosion: 0.45, build: 0.5,
+    "wave-start": 0.55, "wave-clear": 0.5, "era-advance": 0.55,
+    "lose-life": 0.55, "game-over": 0.6, win: 0.6,
+  };
+  return v[name] ?? 0.4;
+}
+
+let sfxIdx = 0;
+function playSfx(name) {
+  if (!state.audioReady || state.muted) return;
+  const pool = sfxPools[name];
+  if (!pool) return;
+  const a = pool[sfxIdx % pool.length];
+  sfxIdx++;
+  try {
+    a.currentTime = 0;
+    const p = a.play();
+    if (p && p.catch) p.catch(() => {});
+  } catch {}
+}
+
+let musicTarget = 0;
+let musicCurrent = 0;
+function startMusic() {
+  if (!music) return;
+  try {
+    music.play().catch(() => {});
+  } catch {}
+}
+function setMusicTarget(v) { musicTarget = v; }
+function updateMusic(dt) {
+  if (!music) return;
+  // smooth fade
+  const step = (musicTarget - musicCurrent) * Math.min(1, dt * 1.5);
+  musicCurrent += step;
+  music.volume = state.muted ? 0 : Math.max(0, Math.min(0.32, musicCurrent));
+}
+
+// =====================================================================
+// Layout
+// =====================================================================
+function layout() {
+  const dpr = Math.min(devicePixelRatio || 1, 1.75);
+  const rect = board.getBoundingClientRect();
+  const isoW = (COLS + ROWS) * TILE_W / 2;
+  const isoH = (COLS + ROWS) * TILE_H / 2 + TILE_H;
+  const scale = Math.min(rect.width / isoW, rect.height / isoH, 1) * 0.96;
+  const cssW = Math.max(300, Math.floor(isoW * scale));
+  const cssH = Math.max(240, Math.floor(isoH * scale));
+  canvas.style.width = cssW + "px";
+  canvas.style.height = cssH + "px";
+  canvas.width = Math.floor(cssW * dpr);
+  canvas.height = Math.floor(cssH * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  state.origin.x = cssW / 2;
+  state.origin.y = TILE_H * 1.4;
+  state.cellCenters = [];
+  for (let r = 0; r < ROWS; r++) {
+    const row = [];
+    for (let c = 0; c < COLS; c++) {
+      const [x, y] = cartToIso(c, r, state.origin.x, state.origin.y);
+      row.push({ x, y });
+    }
+    state.cellCenters.push(row);
+  }
+  state.waypoints = state.path.map(([c, r]) => {
+    const cc = state.cellCenters[r][c];
+    return { x: cc.x, y: cc.y + TILE_H / 2 };
+  });
+}
+addEventListener("resize", layout);
+addEventListener("orientationchange", layout);
+
+// =====================================================================
+// HUD updates (tweened)
+// =====================================================================
+function tweenToDisplay(curr, target, dt, speed = 8) {
+  const k = 1 - Math.exp(-speed * dt);
+  return curr + (target - curr) * k;
+}
+
+function updateHud(dt) {
+  state.goldDisplay  = tweenToDisplay(state.goldDisplay,  state.gold,  dt);
+  state.livesDisplay = tweenToDisplay(state.livesDisplay, state.lives, dt);
+  state.scoreDisplay = tweenToDisplay(state.scoreDisplay, state.score, dt);
+  hudGold.textContent = Math.round(state.goldDisplay);
+  hudLives.textContent = Math.round(state.livesDisplay);
+  hudScore.textContent = Math.round(state.scoreDisplay);
+  hudEra.textContent = state.era;
+  hudEra.className = "value era-" + state.era;
+  hudWave.textContent = Math.min(state.waveIndex + (state.spawning ? 1 : 0), WAVES.length) + "/" + WAVES.length;
+  btnStart.disabled = state.gameOver || state.won || state.spawning || state.waveIndex >= WAVES.length;
+  btnEra2.disabled = state.gameOver || state.won || state.era >= ERA.max;
+  btnBuild.classList.toggle("era", state.buildMode);
+  btnBuildCost.textContent = state.buildMode ? "click" : TOWER.cost + "g";
+  if (state.gameOver || state.won) {
+    btnStart.disabled = true;
+    btnEra2.disabled = true;
+  }
+}
+
+function setStatus(html) { statusBox.innerHTML = html; }
+
+function showToast(text, kind = "info", ms = 1500) {
+  state.toast = { text, kind, until: state.time + ms / 1000 };
+  toastEl.textContent = text;
+  toastEl.className = "show" + (kind === "bad" ? " bad" : kind === "good" ? " good" : "");
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => { toastEl.className = ""; }, ms);
+}
+
+function showBanner(text, sub, kind = "info", ms = 1800) {
+  waveBannerText.textContent = text;
+  waveBannerSub.textContent = sub || "";
+  // tint
+  if (kind === "win") waveBanner.style.borderColor = "rgba(0, 255, 157, 0.6)";
+  else if (kind === "warn") waveBanner.style.borderColor = "rgba(255, 59, 107, 0.6)";
+  else if (kind === "era") {
+    const c = ERA.colors[state.era] || "#00e5ff";
+    waveBanner.style.borderColor = c;
+  } else {
+    waveBanner.style.borderColor = "rgba(0, 229, 255, 0.5)";
+  }
+  waveBanner.classList.add("show");
+  clearTimeout(showBanner._t);
+  showBanner._t = setTimeout(() => waveBanner.classList.remove("show"), ms);
+}
+
+function flashEra(color) {
+  state.flashUntil = state.time + 0.5;
+  state.flashColor = color;
+  eraFlash.style.setProperty("--flash-color", color);
+  eraFlash.classList.add("show");
+  setTimeout(() => eraFlash.classList.remove("show"), 80);
+  setTimeout(() => { if (state.time > state.flashUntil) eraFlash.classList.remove("show"); }, 700);
+}
+
+// =====================================================================
+// Game flow
+// =====================================================================
+function startWave() {
+  if (state.gameOver || state.won) return restart();
+  if (state.spawning) return;
+  if (state.waveIndex >= WAVES.length) return;
+  const w = WAVES[state.waveIndex];
+  state.spawnQueue = w.count;
+  state.spawnInterval = w.interval;
+  state.spawnTimer = 0;
+  state.spawning = true;
+  state.waveCleaned = false;
+  playSfx("wave-start");
+  showBanner(STR.waveStart(state.waveIndex + 1), STR.waveStartSub(w.count), "info", 1800);
+  setStatus(`Wave ${state.waveIndex + 1}/${WAVES.length} — <b>${w.count}</b> enemies incoming.`);
+}
+
+function advanceEra() {
+  if (state.era >= ERA.max) return;
+  state.era++;
+  playSfx("era-advance");
+  flashEra(ERA.colors[state.era]);
+  showBanner(STR.eraUp(state.era), STR.eraUpSub(state.era), "era", 2000);
+  setStatus(`Era ${state.era} engaged. Enemy HP ×${ERA.hpPower(state.era)} · speed ×${ERA.speedMul(state.era).toFixed(1)}.`);
+}
+
+function restart() {
+  state.rng = mulberry32((Date.now() & 0xffff) ^ 0xCAFEBABE);
+  state.gold = START_GOLD;
+  state.lives = START_LIVES;
+  state.era = 1;
+  state.waveIndex = 0;
+  state.towers = [];
+  state.enemies = [];
+  state.projectiles = [];
+  state.particles = [];
+  state.spawnQueue = 0;
+  state.spawnTimer = 0;
+  state.spawnInterval = 0;
+  state.spawning = false;
+  state.waveCleaned = true;
+  state.gameOver = false;
+  state.won = false;
+  state.totalKills = 0;
+  state.totalTowers = 0;
+  state.score = 0;
+  state.buildMode = false;
+  state.shake = 0;
+  state.goldDisplay = START_GOLD;
+  state.livesDisplay = START_LIVES;
+  state.scoreDisplay = 0;
+  hideOverlay();
+  setStatus("Ready. Press <b>S</b> or click Start Wave to begin.");
+  setMusicTarget(0.32);
+}
+
+function gameOver(win) {
+  if (win) {
+    state.won = true;
+    playSfx("win");
+    showBanner("Defense Held", STR.allWaves, "win", 4000);
+    setMusicTarget(0);
+    showOverlay("Defense Held", STR.allWaves, STR.playAgain, "win", true);
+  } else {
+    state.gameOver = true;
+    playSfx("game-over");
+    showBanner("Base Breached", "Defense failed", "warn", 4000);
+    setMusicTarget(0);
+    showOverlay("Base Breached", STR.lost, STR.playAgain, "warn", true);
+  }
+}
+
+// =====================================================================
+// Spawn / wave update
+// =====================================================================
+function spawnEnemy() {
+  if (!state.waypoints.length) return;
+  const era = state.era;
+  const e = {
+    pos: { x: state.waypoints[0].x, y: state.waypoints[0].y },
+    waypoint: 1,
+    hp: ENEMY.baseHP * ERA.hpPower(era),
+    maxHp: ENEMY.baseHP * ERA.hpPower(era),
+    speed: ENEMY.baseSpeed * ERA.speedMul(era),
+    radius: TILE_W * 0.22,
+    era,
+    color: ERA.colors[era],
+    spawnTime: state.time,
+    // hit flash
+    flashUntil: 0,
+    // death visual
+    dying: 0,
+  };
+  state.enemies.push(e);
+}
+
+function updateWaves(dt) {
+  if (!state.spawning) {
+    if (!state.waveCleaned && state.enemies.length === 0 && state.waveIndex < WAVES.length) {
+      state.waveCleaned = true;
+      state.waveIndex++;
+      if (state.waveIndex >= WAVES.length) {
+        gameOver(true);
+      } else {
+        playSfx("wave-clear");
+        showBanner(STR.waveClear(state.waveIndex), STR.waveClearSub(), "info", 1800);
+        setStatus(`Wave ${state.waveIndex} cleared. Press <b>S</b> for wave ${state.waveIndex + 1}.`);
+      }
+    }
+    return;
+  }
+  state.spawnTimer += dt;
+  while (state.spawnTimer >= state.spawnInterval && state.spawnQueue > 0) {
+    state.spawnTimer -= state.spawnInterval;
+    spawnEnemy();
+    state.spawnQueue--;
+    if (state.spawnQueue <= 0) {
+      state.spawning = false;
+      break;
+    }
+  }
+}
+
+// =====================================================================
+// Update steps
+// =====================================================================
+function updateEnemies(dt) {
+  for (let i = state.enemies.length - 1; i >= 0; i--) {
+    const e = state.enemies[i];
+    if (e.dying > 0) {
+      e.dying += dt;
+      if (e.dying > 0.35) state.enemies.splice(i, 1);
+      continue;
+    }
+    if (e.waypoint >= state.waypoints.length) {
+      state.enemies.splice(i, 1);
+      state.lives--;
+      state.shake = Math.max(state.shake, 0.6);
+      playSfx("lose-life");
+      burst(e.pos.x, e.pos.y, "#ff3b6b", 18);
+      if (state.lives <= 0) {
+        state.lives = 0;
+        gameOver(false);
+        return;
+      }
+      continue;
+    }
+    const target = state.waypoints[e.waypoint];
+    const dx = target.x - e.pos.x;
+    const dy = target.y - e.pos.y;
+    const dist = Math.hypot(dx, dy);
+    const step = e.speed * TILE_W * dt;
+    if (dist <= step) {
+      e.pos.x = target.x;
+      e.pos.y = target.y;
+      e.waypoint++;
+    } else {
+      e.pos.x += (dx / dist) * step;
+      e.pos.y += (dy / dist) * step;
+    }
+  }
+}
+
+function updateTowers(dt) {
+  for (const t of state.towers) {
+    t.cooldown -= dt;
+    if (t.cooldown > 0) continue;
+    let target = null;
+    let bestD = TOWER.range * TILE_W;
+    for (const e of state.enemies) {
+      if (e.dying > 0) continue;
+      const dx = e.pos.x - t.x;
+      const dy = e.pos.y - t.y;
+      const d = Math.hypot(dx, dy);
+      if (d < bestD) { bestD = d; target = e; }
+    }
+    if (target) {
+      t.cooldown = TOWER.cooldown;
+      t.lastShot = state.time;
+      const dx = target.pos.x - t.x;
+      const dy = target.pos.y - t.y;
+      t.aim = Math.atan2(dy, dx);
+      // muzzle recoil
+      t.recoil = 1;
+      state.projectiles.push({
+        x: t.x + Math.cos(t.aim) * TOWER.barrelLen * TILE_W,
+        y: t.y + Math.sin(t.aim) * TOWER.barrelLen * TILE_W,
+        vx: Math.cos(t.aim) * TOWER.projectileSpeed * TILE_W,
+        vy: Math.sin(t.aim) * TOWER.projectileSpeed * TILE_W,
+        target,
+        damage: TOWER.damage,
+        life: 1.6,
+        rot: t.aim,
+        fromEra: state.era,
+      });
+      playSfx("shoot");
+      // muzzle flash particles
+      for (let i = 0; i < 5; i++) {
+        const a = t.aim + (Math.random() - 0.5) * 0.7;
+        state.particles.push({
+          x: t.x + Math.cos(t.aim) * TOWER.barrelLen * TILE_W,
+          y: t.y + Math.sin(t.aim) * TOWER.barrelLen * TILE_W,
+          vx: Math.cos(a) * 60, vy: Math.sin(a) * 60,
+          life: 0.25, decay: 4,
+          color: "#ffe14a", size: 0.08,
+        });
+      }
+    }
+    if (t.recoil > 0) t.recoil = Math.max(0, t.recoil - dt * 6);
+  }
+}
+
+function updateProjectiles(dt) {
+  for (let i = state.projectiles.length - 1; i >= 0; i--) {
+    const p = state.projectiles[i];
+    p.life -= dt;
+    if (p.life <= 0 || !state.enemies.includes(p.target) || p.target.dying > 0) {
+      state.projectiles.splice(i, 1);
+      continue;
+    }
+    const tx = p.target.pos.x - p.x;
+    const ty = p.target.pos.y - p.y;
+    const d = Math.hypot(tx, ty);
+    if (d < TILE_W * 0.25) {
+      p.target.hp -= p.damage;
+      p.target.flashUntil = state.time + 0.1;
+      playSfx("hit");
+      for (let k = 0; k < 5; k++) {
+        const a = Math.random() * Math.PI * 2;
+        state.particles.push({
+          x: p.x, y: p.y, vx: Math.cos(a) * 60, vy: Math.sin(a) * 60,
+          life: 0.3, decay: 3.5,
+          color: "#00e5ff", size: 0.06,
+        });
+      }
+      if (p.target.hp <= 0) {
+        p.target.dying = 0.01;
+        playSfx("explosion");
+        burst(p.target.pos.x, p.target.pos.y, p.target.color, 22);
+        state.gold += ENEMY.reward;
+        state.score += ENEMY.reward;
+        state.totalKills++;
+        // gold tick pop
+        showToast("+" + ENEMY.reward + "g", "good", 600);
+      }
+      state.projectiles.splice(i, 1);
+      continue;
+    }
+    const desired = { x: (tx / d) * Math.hypot(p.vx, p.vy), y: (ty / d) * Math.hypot(p.vx, p.vy) };
+    p.vx = p.vx * 0.6 + desired.x * 0.4;
+    p.vy = p.vy * 0.6 + desired.y * 0.4;
+    p.rot = Math.atan2(p.vy, p.vx);
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+  }
+}
+
+function updateParticles(dt) {
+  for (let i = state.particles.length - 1; i >= 0; i--) {
+    const p = state.particles[i];
+    p.life -= p.decay * dt;
+    if (p.life <= 0) { state.particles.splice(i, 1); continue; }
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vx *= 0.92;
+    p.vy *= 0.92;
+  }
+  if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 1.4);
+}
+
+function burst(x, y, color, count) {
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const s = 60 + Math.random() * 120;
+    state.particles.push({
+      x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s,
+      life: 0.8, decay: 1.2,
+      color, size: 0.08 + Math.random() * 0.06,
+    });
+  }
+}
+
+// =====================================================================
+// Build / click handling
+// =====================================================================
+function isBuildable(col, row) {
+  if (col < 0 || col >= COLS || row < 0 || row >= ROWS) return false;
+  return MAP_LAYOUT[row][col] === 1;
+}
+
+function tryBuild(col, row) {
+  if (state.gameOver || state.won) return;
+  if (!isBuildable(col, row)) {
+    showToast(STR.invalidTile, "bad", 1000);
+    return;
+  }
+  if (state.gold < TOWER.cost) {
+    showToast(STR.notEnoughGold, "bad", 1000);
+    return;
+  }
+  for (const t of state.towers) {
+    if (t.col === col && t.row === row) {
+      showToast("Tower already there.", "bad", 900);
+      return;
+    }
+  }
+  const cc = state.cellCenters[row][col];
+  state.towers.push({
+    col, row,
+    x: cc.x, y: cc.y + TILE_H / 2,
+    cooldown: 0,
+    aim: -Math.PI / 2,
+    recoil: 0,
+    lastShot: 0,
+    spawnTime: state.time,
+  });
+  state.gold -= TOWER.cost;
+  state.totalTowers++;
+  state.buildMode = false;
+  playSfx("build");
+  for (let i = 0; i < 10; i++) {
+    const a = Math.random() * Math.PI * 2;
+    state.particles.push({
+      x: cc.x, y: cc.y + TILE_H / 2,
+      vx: Math.cos(a) * 80, vy: Math.sin(a) * 80,
+      life: 0.6, decay: 1.6,
+      color: "#00e5ff", size: 0.08,
+    });
+  }
+}
+
+function handlePointer(e) {
+  if (!state.audioReady) {
+    enableAudio();
+  }
+  if (state.gameOver || state.won) return;
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+  const [col, row] = isoToCart(x, y, state.origin.x, state.origin.y + TILE_H / 2);
+  if (isBuildable(col, row)) {
+    tryBuild(col, row);
+  } else {
+    showToast(STR.invalidTile, "bad", 800);
+  }
+}
+canvas.addEventListener("click", handlePointer);
+canvas.addEventListener("touchend", (e) => {
+  if (e.changedTouches && e.changedTouches[0]) {
+    e.preventDefault();
+    handlePointer({ clientX: e.changedTouches[0].clientX, clientY: e.changedTouches[0].clientY });
+  }
+}, { passive: false });
+
+canvas.addEventListener("mousemove", (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+  const [col, row] = isoToCart(x, y, state.origin.x, state.origin.y + TILE_H / 2);
+  const valid = isBuildable(col, row);
+  state.hover = { col, row, valid };
+});
+canvas.addEventListener("mouseleave", () => { state.hover = null; });
+
+// =====================================================================
+// Keyboard
+// =====================================================================
+addEventListener("keydown", (e) => {
+  if (e.repeat) return;
+  if (!state.audioReady) enableAudio();
+  const c = e.code;
+  if (c === "KeyS") { e.preventDefault(); startWave(); return; }
+  if (c === "KeyE") { e.preventDefault(); advanceEra(); return; }
+  if (c === "KeyB" || c === "Space") { e.preventDefault(); toggleBuildMode(); return; }
+  if (c === "Escape") { e.preventDefault(); state.buildMode = false; return; }
+  if (c === "KeyM") { e.preventDefault(); toggleMute(); return; }
+  if (c === "KeyR" && (state.gameOver || state.won)) { e.preventDefault(); restart(); return; }
+});
+
+function toggleBuildMode() {
+  state.buildMode = !state.buildMode;
+  showToast(state.buildMode ? "Build mode: click a grass tile." : "Build mode off.", "info", 1000);
+}
+
+function toggleMute() {
+  state.muted = !state.muted;
+  muteBtn.classList.toggle("muted", state.muted);
+  muteBtn.innerHTML = state.muted ? "&#9788;" : "&#9834;";
+  if (state.muted) setMusicTarget(0);
+  else setMusicTarget(state.won || state.gameOver ? 0 : 0.32);
+  showToast(state.muted ? "Muted" : "Unmuted", "info", 700);
+}
+
+muteBtn.addEventListener("click", () => {
+  if (!state.audioReady) enableAudio();
+  toggleMute();
+});
+
+// =====================================================================
+// Buttons
+// =====================================================================
+btnStart.addEventListener("click", () => { if (!state.audioReady) enableAudio(); startWave(); });
+btnEra2.addEventListener("click", () => { if (!state.audioReady) enableAudio(); advanceEra(); });
+btnBuild.addEventListener("click", () => { if (!state.audioReady) enableAudio(); toggleBuildMode(); });
+ovBtn.addEventListener("click", () => {
+  if (!state.audioReady) enableAudio();
+  if (state.gameOver || state.won) restart();
+  else hideOverlay();
+  if (state.audioReady) setMusicTarget(0.32);
+});
+
+function showOverlay(title, body, btnLabel, kind, withStats) {
+  ovTitle.textContent = title;
+  ovBody.textContent = body;
+  ovBtn.textContent = btnLabel;
+  overlay.classList.remove("warn", "win");
+  if (kind === "warn") overlay.classList.add("warn");
+  if (kind === "win") overlay.classList.add("win");
+  if (withStats) {
+    ovStats.style.display = "";
+    ovStatScore.textContent = state.score;
+    ovStatKills.textContent = state.totalKills;
+    ovStatTowers.textContent = state.totalTowers;
+    ovStatEra.textContent = state.era;
+  } else {
+    ovStats.style.display = "none";
+  }
+  overlay.classList.add("show");
+}
+function hideOverlay() { overlay.classList.remove("show"); }
+
+function enableAudio() {
+  if (state.audioReady) return;
+  state.audioReady = true;
+  buildSfxPools();
+  startMusic();
+  setMusicTarget(0.32);
+}
+
+// =====================================================================
+// Render
+// =====================================================================
+function drawTile(col, row) {
+  const tile = MAP_LAYOUT[row][col];
+  const p = state.cellCenters[row][col];
+  const cx = p.x, cy = p.y;
+  // shadow under diamond
+  ctx.fillStyle = "rgba(0,0,0,0.35)";
+  ctx.beginPath();
+  ctx.ellipse(cx, cy + TILE_H + 4, TILE_W * 0.45, TILE_H * 0.22, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // pick sprite
+  let im = null;
+  if (tile === 0) im = ASSETS.tiles.path;
+  else if (tile === 1) im = ASSETS.tiles.grass;
+  else if (tile === 3) im = ASSETS.tiles.base;
+  else if (tile === 4) im = ASSETS.tiles.spawn;
+  const drawSize = TILE_W * 1.25; // 1.25x cell for nice "filling"
+  if (im) {
+    ctx.drawImage(im, cx - drawSize / 2, cy + TILE_H / 2 - drawSize / 2, drawSize, drawSize);
+  } else {
+    // fallback diamond
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + TILE_W / 2, cy + TILE_H / 2);
+    ctx.lineTo(cx, cy + TILE_H);
+    ctx.lineTo(cx - TILE_W / 2, cy + TILE_H / 2);
+    ctx.closePath();
+    ctx.fillStyle = tile === 0 ? "#2a2a3d" : "#16162a";
+    ctx.fill();
+  }
+  // path glow overlay (subtle)
+  if (tile === 0) {
+    const g = ctx.createRadialGradient(cx, cy + TILE_H / 2, 2, cx, cy + TILE_H / 2, TILE_W * 0.5);
+    g.addColorStop(0, "rgba(0, 229, 255, 0.10)");
+    g.addColorStop(1, "rgba(0, 229, 255, 0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(cx - TILE_W, cy, TILE_W * 2, TILE_H);
+  }
+}
+
+function drawPathOverlay() {
+  if (!state.waypoints.length) return;
+  ctx.lineWidth = Math.max(2, TILE_H * 0.22);
+  ctx.strokeStyle = "rgba(0, 229, 255, 0.20)";
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(state.waypoints[0].x, state.waypoints[0].y);
+  for (let i = 1; i < state.waypoints.length; i++) {
+    ctx.lineTo(state.waypoints[i].x, state.waypoints[i].y);
+  }
+  ctx.stroke();
+}
+
+function drawHover() {
+  if (!state.hover) return;
+  const { col, row, valid } = state.hover;
+  if (col < 0 || col >= COLS || row < 0 || row >= ROWS) return;
+  const p = state.cellCenters[row][col];
+  const points = [
+    [p.x, p.y],
+    [p.x + TILE_W / 2, p.y + TILE_H / 2],
+    [p.x, p.y + TILE_H],
+    [p.x - TILE_W / 2, p.y + TILE_H / 2],
+  ];
+  ctx.beginPath();
+  ctx.moveTo(points[0][0], points[0][1]);
+  for (let i = 1; i < 4; i++) ctx.lineTo(points[i][0], points[i][1]);
+  ctx.closePath();
+  ctx.fillStyle = valid ? "rgba(0, 229, 255, 0.18)" : "rgba(255, 59, 107, 0.18)";
+  ctx.fill();
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = valid ? "rgba(0, 229, 255, 0.9)" : "rgba(255, 59, 107, 0.9)";
+  ctx.stroke();
+  if (valid) {
+    const t = { x: p.x, y: p.y + TILE_H / 2 };
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = "rgba(0, 229, 255, 0.30)";
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.arc(t.x, t.y, TOWER.range * TILE_W, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+}
+
+function drawTower(t) {
+  const im = ASSETS.sprites.tower;
+  if (!im) return;
+  const size = TILE_W * ENEMY.spriteSize;
+  const drawX = t.x - size / 2;
+  const drawY = t.y - size + TILE_H * 0.4 - (t.recoil || 0) * 2;
+  // shadow
+  ctx.fillStyle = "rgba(0,0,0,0.4)";
+  ctx.beginPath();
+  ctx.ellipse(t.x, t.y + TILE_H * 0.4, size * 0.32, size * 0.14, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // base ring pulse
+  const pulse = 0.5 + 0.5 * Math.sin(state.time * 4 + t.col + t.row);
+  ctx.globalAlpha = 0.25 + 0.15 * pulse;
+  ctx.fillStyle = "#00e5ff";
+  ctx.beginPath();
+  ctx.arc(t.x, t.y + TILE_H * 0.35, size * 0.22, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  // tower sprite
+  ctx.drawImage(im, drawX, drawY, size, size);
+  // turret barrel — drawn on top, rotates to face aim
+  ctx.save();
+  ctx.translate(t.x, t.y + TILE_H * 0.05);
+  ctx.rotate(t.aim || 0);
+  ctx.fillStyle = "#00e5ff";
+  ctx.shadowColor = "rgba(0, 229, 255, 0.8)";
+  ctx.shadowBlur = 8;
+  ctx.fillRect(0, -2, TOWER.barrelLen * TILE_W, 4);
+  ctx.shadowBlur = 0;
+  ctx.restore();
+  // muzzle flash sprite (when recently shot)
+  const sinceShot = state.time - (t.lastShot || 0);
+  if (sinceShot < 0.12) {
+    const fx = (1 - sinceShot / 0.12);
+    ctx.save();
+    ctx.translate(t.x, t.y + TILE_H * 0.05);
+    ctx.rotate(t.aim || 0);
+    ctx.globalAlpha = fx;
+    ctx.fillStyle = "#ffe14a";
+    ctx.beginPath();
+    ctx.arc(TOWER.barrelLen * TILE_W + 2, 0, 6 + fx * 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+}
+
+function drawEnemy(e) {
+  const imKey = e.era === 1 ? "enemy-e1" : e.era === 2 ? "enemy-e2" : "enemy-e3";
+  const im = ASSETS.sprites[imKey];
+  const size = TILE_W * ENEMY.spriteSize;
+  // bob
+  const walkPhase = (state.time - e.spawnTime) * 6;
+  const bob = Math.sin(walkPhase) * ENEMY.bobAmp * TILE_W;
+  // dying scale (shrink)
+  let scale = 1;
+  if (e.dying > 0) {
+    const t = Math.min(1, e.dying / 0.35);
+    scale = 1 + t * 0.6;
+  }
+  const drawX = e.pos.x - (size * scale) / 2;
+  const drawY = e.pos.y - (size * scale) + TILE_H * 0.3 + bob;
+  // shadow
+  ctx.fillStyle = "rgba(0,0,0,0.4)";
+  ctx.beginPath();
+  ctx.ellipse(e.pos.x, e.pos.y + TILE_H * 0.35, size * 0.3 * scale, size * 0.12 * scale, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // era glow aura for era 3
+  if (e.era === 3) {
+    const pulse = 0.4 + 0.4 * Math.sin(state.time * 6 + e.pos.x * 0.05);
+    ctx.globalAlpha = 0.5 * pulse;
+    ctx.fillStyle = e.color;
+    ctx.beginPath();
+    ctx.arc(e.pos.x, e.pos.y - size * 0.3, size * 0.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+  if (im) {
+    // hit flash — white tint overlay
+    if (e.flashUntil > state.time) {
+      ctx.save();
+      ctx.globalCompositeOperation = "source-over";
+      ctx.drawImage(im, drawX, drawY, size * scale, size * scale);
+      ctx.globalCompositeOperation = "source-atop";
+      ctx.fillStyle = "rgba(255,255,255,0.7)";
+      ctx.fillRect(drawX, drawY, size * scale, size * scale);
+      ctx.restore();
+    } else {
+      ctx.drawImage(im, drawX, drawY, size * scale, size * scale);
+    }
+  } else {
+    // fallback circle
+    ctx.beginPath();
+    ctx.arc(e.pos.x, e.pos.y, e.radius, 0, Math.PI * 2);
+    ctx.fillStyle = e.color;
+    ctx.fill();
+  }
+  // HP bar
+  if (e.dying > 0) return; // skip on dying
+  const barW = TILE_W * 0.7;
+  const barH = 3;
+  const bx = e.pos.x - barW / 2;
+  const by = e.pos.y - size * 0.7 - 8;
+  ctx.fillStyle = "rgba(0,0,0,0.7)";
+  ctx.fillRect(bx, by, barW, barH);
+  const frac = Math.max(0, e.hp / e.maxHp);
+  ctx.fillStyle = frac > 0.5 ? "#00ff9d" : frac > 0.25 ? "#ffe14a" : "#ff3b6b";
+  ctx.fillRect(bx, by, barW * frac, barH);
+}
+
+function drawProjectile(p) {
+  const im = ASSETS.sprites.projectile;
+  const size = TILE_W * 0.4;
+  if (im) {
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.rot || 0);
+    ctx.drawImage(im, -size / 2, -size / 2, size, size);
+    ctx.restore();
+  } else {
+    ctx.fillStyle = "#ffe14a";
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // glow trail
+  ctx.globalAlpha = 0.3;
+  ctx.fillStyle = "#ffe14a";
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, 8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+}
+
+function drawParticle(p) {
+  ctx.globalAlpha = Math.max(0, p.life);
+  ctx.fillStyle = p.color;
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, TILE_W * p.size, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+}
+
+function render() {
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  ctx.clearRect(0, 0, w, h);
+  // screen shake
+  const sh = state.shake;
+  const ox = sh ? (Math.random() - 0.5) * 6 * sh : 0;
+  const oy = sh ? (Math.random() - 0.5) * 6 * sh : 0;
+  ctx.save();
+  ctx.translate(ox, oy);
+  // tiles
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) drawTile(c, r);
+  drawPathOverlay();
+  // depth-sort entities by y
+  const entities = [];
+  for (const t of state.towers) entities.push({ y: t.y + TILE_H * 0.5, kind: "tower", obj: t });
+  for (const e of state.enemies) entities.push({ y: e.pos.y + TILE_H * 0.5, kind: "enemy", obj: e });
+  for (const p of state.projectiles) entities.push({ y: p.y, kind: "projectile", obj: p });
+  entities.sort((a, b) => a.y - b.y);
+  for (const ent of entities) {
+    if (ent.kind === "tower") drawTower(ent.obj);
+    else if (ent.kind === "enemy") drawEnemy(ent.obj);
+    else drawProjectile(ent.obj);
+  }
+  for (const p of state.particles) drawParticle(p);
+  drawHover();
+  ctx.restore();
+}
+
+// =====================================================================
+// Main loop
+// =====================================================================
+const STEP = 1000 / 60;
+let acc = 0, last = performance.now();
+let fpsFrames = 0, fpsAt = last, fps = 0;
+let paused = false;
+
+addEventListener("blur", () => { paused = true; });
+addEventListener("focus", () => { paused = false; last = performance.now(); });
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (paused) { last = now; return; }
+  const dtMs = now - last;
+  last = now;
+  state.time = now / 1000;
+  if (!state.gameOver && !state.won) {
+    const dt = Math.min(0.05, dtMs / 1000);
+    updateWaves(dt);
+    updateEnemies(dt);
+    updateTowers(dt);
+    updateProjectiles(dt);
+    updateParticles(dt);
+    updateHud(dt);
+  } else {
+    updateParticles(Math.min(0.05, dtMs / 1000));
+  }
+  updateMusic(Math.min(0.05, dtMs / 1000));
+  render();
+  if (DEV) {
+    fpsFrames++;
+    if (now - fpsAt >= 500) {
+      fps = Math.round(fpsFrames * 1000 / (now - fpsAt));
+      fpsFrames = 0; fpsAt = now;
+      dev.textContent = `${fps} fps · ${state.enemies.length} enemies · ${state.towers.length} towers · ${state.projectiles.length} proj`;
+    }
+  }
+}
+
+// =====================================================================
+// Boot
+// =====================================================================
+async function boot() {
+  state.path = findPath();
+  await loadAllAssets();
+  layout();
+  if (state.path.length < 2) {
+    showOverlay("Path Error", "Could not compute path from spawn to base.", "Retry", "warn", false);
+    return;
+  }
+  showOverlay(STR.title, STR.intro, STR.start, null, false);
+  setStatus("Ready. Press <b>S</b> or click Start Wave to begin. Click anywhere to enable sound.");
+  requestAnimationFrame((t) => { last = t; frame(t); });
+}
+boot();
+</script>
+</body>
+</html>
